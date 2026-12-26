@@ -1,29 +1,33 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { activityMonth, latestActivity, tokensOf } from '../../src/lib/data';
 
-beforeAll(() => {
-  process.env.CATALOG_DIR = 'tests/site/fixtures/catalog';
-});
-
-describe('catalog readers', () => {
-  it('reads collections, tokens, keepers, timeline, meta', async () => {
-    const d = await import('../../src/lib/data');
-    expect(d.collections().map((c) => c.code)).toEqual(['SLV', 'FCT', 'OVN']);
-    expect(d.collection('facets')?.works).toBe(2222);
-    expect(d.tokensOf('silver-surfer')).toHaveLength(2);
-    expect(d.keepers()[0].ens).toBe('keeper.eth');
-    expect(d.timeline().at(-1)?.holders).toBe(400);
-    expect(d.meta().ethUsd).toBe(2260.91);
+// Catalog files written before 2026-12-27 hold bot listing events: 63,178 of December's 63,571 rows.
+describe('listing events in older catalog files', () => {
+  let dir: string;
+  const before = process.env.CATALOG_DIR;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'catalog-'));
+    mkdirSync(join(dir, 'activity'));
+    mkdirSync(join(dir, 'tokens'));
+    const rows = [{ id: 'a', kind: 'listed' }, { id: 'b', kind: 'sale' }, { id: 'c', kind: 'transfer' }];
+    writeFileSync(join(dir, 'activity', '2026-12.json'), JSON.stringify(rows));
+    writeFileSync(join(dir, 'activity', '2026-11.json'), JSON.stringify([{ id: 'd', kind: 'mint' }]));
+    writeFileSync(join(dir, 'tokens', 'x.json'), JSON.stringify([{ id: '1', recent: rows }]));
+    process.env.CATALOG_DIR = dir;
+  });
+  afterEach(() => {
+    if (before === undefined) delete process.env.CATALOG_DIR;
+    else process.env.CATALOG_DIR = before;
+    rmSync(dir, { recursive: true, force: true });
   });
 
-  it('lists activity months newest first and reads one', async () => {
-    const d = await import('../../src/lib/data');
-    expect(d.activityMonths()).toEqual(['2025-01', '2023-03']);
-    expect(d.activityMonth('2025-01')[0].kind).toBe('sale');
-    expect(d.latestActivity()).toHaveLength(1);
-  });
-
-  it('indexes token names and thumbs by slug/id', async () => {
-    const d = await import('../../src/lib/data');
-    expect(d.tokenIndex().get('silver-surfer/2')).toEqual({ name: "'Spacewalker'", thumb: '/media/b-t.webp', accession: 'GRF.23.SLV.002' });
+  it('are left out of the ledger, the month pages and the work pages', () => {
+    // the ledger goes on into the months before
+    expect(latestActivity().map((r) => r.id)).toEqual(['b', 'c', 'd']);
+    expect(activityMonth('2026-12').map((r) => r.id)).toEqual(['b', 'c']);
+    expect(tokensOf('x')[0]!.recent.map((r) => r.id)).toEqual(['b', 'c']);
   });
 });

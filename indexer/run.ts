@@ -124,7 +124,6 @@ async function main() {
   for (const [slug, tokens] of Object.entries(tokensBySlug)) writeJsonAtomic(join(stageDir, 'tokens', `${slug}.json`), tokens);
   writeJsonAtomic(join(stageDir, 'keepers.json'), keepers);
   writeJsonAtomic(join(stageDir, 'timeline.json'), timeline);
-  writeJsonAtomic(join(stageDir, 'activity', 'latest.json'), activity.latest);
   for (const [month, rows] of Object.entries(activity.months)) writeJsonAtomic(join(stageDir, 'activity', `${month}.json`), rows);
   writeJsonAtomic(join(stageDir, 'meta.json'), {
     lastInventory: now.toISOString(),

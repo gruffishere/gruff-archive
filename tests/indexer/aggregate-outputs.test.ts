@@ -218,9 +218,9 @@ describe('originals of OpenSea fallback images', () => {
 describe('buildActivity', () => {
   it('enriches, sorts newest first and shards by month', () => {
     const tokens = buildTokens(inputs);
-    const a = buildActivity([{ slug: cfg.slug, code: cfg.code, events, tokens, ens: inputs.ens }], 2);
-    expect(a.latest.map((r) => r.timestamp)).toEqual(['2025-01-01T00:00:00.000Z', '2023-04-01T00:00:00.000Z']);
-    expect(a.latest[0]).toMatchObject({ slug: 'silver-surfer', tokenName: "'Cosmic Power'", accession: 'GRF.23.SLV.001', thumb: '/media/a-t.webp', toEns: 'keeper.eth' });
+    const a = buildActivity([{ slug: cfg.slug, code: cfg.code, events, tokens, ens: inputs.ens }]);
+    expect(a.months['2023-03']!.map((r) => r.timestamp)).toEqual(a.months['2023-03']!.map((r) => r.timestamp).sort().reverse());
+    expect(a.months['2025-01']![0]).toMatchObject({ slug: 'silver-surfer', tokenName: "'Cosmic Power'", accession: 'GRF.23.SLV.001', thumb: '/media/a-t.webp', toEns: 'keeper.eth' });
     expect(Object.keys(a.months).sort()).toEqual(['2023-03', '2023-04', '2025-01']);
     expect(a.months['2023-03']).toHaveLength(2);
   });

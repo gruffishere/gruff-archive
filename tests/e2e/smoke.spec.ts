@@ -213,12 +213,9 @@ test('activity ledger lists events and filters them', async ({ page }) => {
     await expect(page.locator('.empty')).toBeHidden();
     for (const kind of await page.locator('.act .ev:visible').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.kind))) expect(kind).toBe('sale');
   }
-  await page.getByRole('button', { name: 'listings' }).click();
-  if ((await page.locator('.act .ev:visible').count()) === 0) await expect(page.locator('.empty')).toBeVisible();
-  else {
-    await expect(page.locator('.empty')).toBeHidden();
-    for (const kind of await page.locator('.act .ev:visible').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.kind))) expect(kind).toBe('listed');
-  }
+  // listing events are not kept: bots relist the same works thousands of times a day (2026-12-27)
+  await expect(page.getByRole('button', { name: 'listings' })).toHaveCount(0);
+  expect(await page.locator('.act .ev[data-kind="listed"]').count()).toBe(0);
   await page.getByRole('button', { name: 'all', exact: true }).click();
   await expect(page.locator('.empty')).toBeHidden();
   const firstMonth = page.locator('.months a').first();

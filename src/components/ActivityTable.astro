@@ -11,7 +11,7 @@ for (const r of rows) {
   groups.at(-1)!.rows.push(r);
 }
 const n = (v: string | null) => v ?? '—';
-const who = (r: DisplayRow) => (r.kind === 'mint' ? `→ ${n(r.toName)}` : r.kind === 'listed' ? `by ${n(r.fromName)}` : r.kind === 'burn' ? `${n(r.fromName)} → burned` : `${n(r.fromName)} → ${n(r.toName)}`);
+const who = (r: DisplayRow) => (r.kind === 'mint' ? `→ ${n(r.toName)}` : r.kind === 'burn' ? `${n(r.fromName)} → burned` : `${n(r.fromName)} → ${n(r.toName)}`);
 ---
 <div class:list={['act', { work: showWork }]}>
   {groups.map((g) => (

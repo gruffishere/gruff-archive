@@ -49,11 +49,9 @@ describe('normalizeOsEvent', () => {
     });
   });
 
-  it('maps an order/listing event', () => {
-    const e = normalizeOsEvent(listingEvent, C);
-    expect(e?.kind).toBe('listed');
-    expect(e?.from).toBe('0xmaker');
-    expect(e?.priceWei).toBe('450000000000000000');
+  it('ignores listing events in both of their shapes', () => {
+    expect(normalizeOsEvent(listingEvent, C)).toBeNull();
+    expect(normalizeOsEvent({ ...listingEvent, event_type: 'listing', order_type: undefined }, C)).toBeNull();
   });
 
   it('ignores other contracts and other event types', () => {
@@ -113,29 +111,29 @@ describe('ethToWei', () => {
 });
 
 describe('createOpenSea', () => {
-  it('pages events with the api key and both event types', async () => {
+  it('pages events with the api key and asks for sales alone', async () => {
     const urls: string[] = [];
     const keys: string[] = [];
     const fetchJson = (async (url: string, init?: { headers?: Record<string, string> }) => {
       urls.push(url);
       keys.push(init?.headers?.['x-api-key'] ?? '');
-      return urls.length === 1 ? { asset_events: [sale], next: 'CUR' } : { asset_events: [listingEvent], next: null };
+      return urls.length === 1 ? { asset_events: [sale], next: 'CUR' } : { asset_events: [sale], next: null };
     }) as unknown as FetchJson;
     const os = createOpenSea(fetchJson, 'KEY');
     const got: OsRawEvent[] = [];
     for await (const e of os.events('silver-surfer', 1700000000)) got.push(e);
     expect(got).toHaveLength(2);
-    expect(urls[0]).toContain('/events/collection/silver-surfer?event_type=sale&event_type=listing&after=1700000000&limit=50');
+    expect(urls[0]).toContain('/events/collection/silver-surfer?event_type=sale&after=1700000000&limit=50');
     expect(urls[1]).toContain('next=CUR');
     expect(keys).toEqual(['KEY', 'KEY']);
   });
 
-  it('asks for sales alone when told to', async () => {
+  it('asks for sales alone on a single work too', async () => {
     const urls: string[] = [];
     const fetchJson = (async (url: string) => (urls.push(url), { asset_events: [sale], next: null })) as unknown as FetchJson;
     const os = createOpenSea(fetchJson, 'KEY');
-    for await (const _ of os.events('glyphoras-', 1700000000, ['sale'])) void _;
-    expect(urls[0]).toContain('/events/collection/glyphoras-?event_type=sale&after=1700000000&limit=50');
+    for await (const _ of os.nftEvents('0xabc', '366', 1700000000)) void _;
+    expect(urls[0]).toContain('/events/chain/ethereum/contract/0xabc/nfts/366?event_type=sale&after=1700000000&limit=50');
   });
 
   it('returns null for a missing best listing', async () => {

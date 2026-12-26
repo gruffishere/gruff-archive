@@ -14,8 +14,7 @@ export interface ActivityRow extends ArchiveEvent {
 
 export function buildActivity(
   input: { slug: string; code: string; events: ArchiveEvent[]; tokens: TokenOut[]; ens: Map<string, string> }[],
-  latestCount = 200,
-): { latest: ActivityRow[]; months: Record<string, ActivityRow[]> } {
+): { months: Record<string, ActivityRow[]> } {
   const rows: ActivityRow[] = [];
   for (const c of input) {
     const byId = new Map(c.tokens.map((t) => [t.id, t]));
@@ -37,5 +36,5 @@ export function buildActivity(
   rows.sort(newestFirst);
   const months: Record<string, ActivityRow[]> = {};
   for (const r of rows) (months[r.timestamp.slice(0, 7)] ??= []).push(r);
-  return { latest: rows.slice(0, latestCount), months };
+  return { months };
 }

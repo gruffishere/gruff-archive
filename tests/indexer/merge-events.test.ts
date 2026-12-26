@@ -19,7 +19,7 @@ const ev = (p: Partial<ArchiveEvent>): ArchiveEvent => ({
 describe('mergeEvents', () => {
   it('replaces the chain transfer of a sale and sorts newest first', () => {
     const chain = [ev({ id: 'c1', txHash: '0xsale' }), ev({ id: 'c2', kind: 'mint', txHash: '0xm', timestamp: '2023-01-01T00:00:00.000Z' })];
-    const os = [ev({ id: 'o1', kind: 'sale', txHash: '0xsale', priceWei: '5' }), ev({ id: 'o2', kind: 'listed', txHash: null, timestamp: '2025-01-01T00:00:00.000Z' })];
+    const os = [ev({ id: 'o1', kind: 'sale', txHash: '0xsale', priceWei: '5' }), ev({ id: 'o2', kind: 'sale', txHash: '0xhouse', timestamp: '2025-01-01T00:00:00.000Z' })];
     expect(mergeEvents(chain, os).map((e) => e.id)).toEqual(['o2', 'o1', 'c2']);
   });
 
@@ -33,6 +33,6 @@ describe('mergeEvents', () => {
   });
 
   it('de-dupes by id', () => {
-    expect(mergeEvents([ev({ id: 'a' })], [ev({ id: 'a', kind: 'listed', txHash: null })])).toHaveLength(1);
+    expect(mergeEvents([ev({ id: 'a' })], [ev({ id: 'a', kind: 'sale', txHash: null })])).toHaveLength(1);
   });
 });

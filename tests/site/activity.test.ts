@@ -55,7 +55,7 @@ describe('summary', () => {
 describe('summary edge cases', () => {
   const now = new Date('2026-11-05T00:00:00.000Z');
   it('excludes non-sale kinds from volume', () => {
-    const rows = [row({ id: 'a', kind: 'transfer', priceWei: '900', timestamp: '2026-11-01T00:00:00.000Z' }), row({ id: 'b', kind: 'listed', priceWei: '800', timestamp: '2026-11-01T00:00:00.000Z' })];
+    const rows = [row({ id: 'a', kind: 'transfer', priceWei: '900', timestamp: '2026-11-01T00:00:00.000Z' }), row({ id: 'b', kind: 'mint', priceWei: '800', timestamp: '2026-11-01T00:00:00.000Z' })];
     expect(summary(rows, [], now)).toEqual({ sales: 0, volumeWei: '0', newKeepers: 0 });
   });
   it('counts a null price as zero', () => {
@@ -101,6 +101,6 @@ describe('latestByKind', () => {
     expect(latestByKind([...months].reverse(), 'mint', 3).map((r) => r.id)).toEqual(['a', 'c', 'd']);
   });
   it('is empty when the kind never happened', () => {
-    expect(latestByKind(months, 'listed', 5)).toEqual([]);
+    expect(latestByKind(months, 'burn', 5)).toEqual([]);
   });
 });
