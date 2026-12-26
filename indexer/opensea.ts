@@ -39,27 +39,24 @@ export interface OpenSea {
   slug(contract: Address): Promise<string | null>;
   collection(slug: string): Promise<{ description: string | null }>;
   floorWei(slug: string): Promise<string | null>;
-  events(slug: string, afterUnix: number, kinds?: OsEventKind[]): AsyncGenerator<OsRawEvent>;
+  /** Sales only: listing events are bot noise, and in December 2026 they pushed a month page past the 25 MiB publish limit. */
+  events(slug: string, afterUnix: number): AsyncGenerator<OsRawEvent>;
   nftEvents(contract: Address, tokenId: string, afterUnix: number): AsyncGenerator<OsRawEvent>;
   listings(slug: string): AsyncGenerator<OsRawListing>;
   bestListing(slug: string, tokenId: string): Promise<OsRawListing | null>;
   nftImageUrl(contract: Address, tokenId: string): Promise<string | null>;
 }
 
-/** The OpenSea event types the archive reads; a collection may ask for sales alone (CollectionConfig.osEvents). */
-export type OsEventKind = 'sale' | 'listing';
-const ALL_KINDS: OsEventKind[] = ['sale', 'listing'];
-
 export const ethToWei = (eth: number) => (BigInt(Math.round(eth * 1e9)) * 1_000_000_000n).toString();
 
 export function createOpenSea(fetchJson: FetchJson, apiKey: string): OpenSea {
   const init = { headers: { 'x-api-key': apiKey } };
 
-  async function* eventPages(base: string, afterUnix: number, kinds: OsEventKind[] = ALL_KINDS): AsyncGenerator<OsRawEvent> {
+  async function* eventPages(base: string, afterUnix: number): AsyncGenerator<OsRawEvent> {
     let next: string | null = null;
     do {
       const u = new URL(base);
-      for (const k of kinds) u.searchParams.append('event_type', k);
+      u.searchParams.set('event_type', 'sale');
       u.searchParams.set('after', String(afterUnix));
       u.searchParams.set('limit', '50');
       if (next) u.searchParams.set('next', next);
@@ -83,8 +80,8 @@ export function createOpenSea(fetchJson: FetchJson, apiKey: string): OpenSea {
       const floor = r.total?.floor_price;
       return floor == null || floor <= 0 ? null : ethToWei(floor);
     },
-    events(slug, afterUnix, kinds) {
-      return eventPages(`${OS}/events/collection/${slug}`, afterUnix, kinds);
+    events(slug, afterUnix) {
+      return eventPages(`${OS}/events/collection/${slug}`, afterUnix);
     },
     nftEvents(contract, tokenId, afterUnix) {
       return eventPages(`${OS}/events/chain/ethereum/contract/${contract}/nfts/${tokenId}`, afterUnix);
@@ -121,22 +118,17 @@ export function createOpenSea(fetchJson: FetchJson, apiKey: string): OpenSea {
 export function normalizeOsEvent(e: OsRawEvent, contract: Address): ArchiveEvent | null {
   const nft = e.nft ?? e.asset;
   if (!nft || nft.contract.toLowerCase() !== contract) return null;
-  const isSale = e.event_type === 'sale';
-  const isListing = e.event_type === 'listing' || (e.event_type === 'order' && e.order_type === 'listing');
-  if (!isSale && !isListing) return null;
+  if (e.event_type !== 'sale') return null;
   const priceWei = e.payment && (e.payment.symbol === 'ETH' || e.payment.symbol === 'WETH') ? e.payment.quantity : null;
   const txHash = e.transaction ? e.transaction.toLowerCase() : null;
-  const kind = isSale ? 'sale' : 'listed';
   return {
-    id: isSale
-      ? `os:${e.order_hash ?? ''}:${txHash ?? ''}:${nft.identifier}:sale`
-      : `os:${e.order_hash ?? txHash}:${nft.identifier}:${kind}`,
-    kind,
+    id: `os:${e.order_hash ?? ''}:${txHash ?? ''}:${nft.identifier}:sale`,
+    kind: 'sale',
     contract,
     tokenId: String(nft.identifier),
     quantity: e.quantity ?? 1,
-    from: (isSale ? e.seller : e.maker)?.toLowerCase() ?? null,
-    to: isSale ? (e.buyer?.toLowerCase() ?? null) : null,
+    from: e.seller?.toLowerCase() ?? null,
+    to: e.buyer?.toLowerCase() ?? null,
     priceWei,
     txHash,
     timestamp: new Date(e.event_timestamp * 1000).toISOString(),

@@ -154,21 +154,19 @@ describe('processCollection Blockscout failures (M1)', () => {
   });
 });
 
-// 2026-11-23: bots relisted Glyphoras ~500,000 times in four days (965 sales). Those listing events made a 170 MB cache
-// and a 250 MB activity month, so a collection can take its sales alone from OpenSea.
-describe('processCollection with osEvents: sales', () => {
+// Bots relist the same works thousands of times a day: Glyphoras in November 2026 (a 250 MB activity month), then Gruffters
+// and Phigures in December (a month page past Cloudflare's 25 MiB, so nothing was published for eleven days).
+describe('processCollection keeps no listing events', () => {
   const day = (d: string) => Math.floor(Date.parse(d) / 1000);
   const rawSale = { event_type: 'sale', event_timestamp: day('2026-11-20T10:00:00Z'), transaction: '0xs2', order_hash: '0xo2', nft: { identifier: '2', contract: '0xabc' }, quantity: 1, seller: '0xa', buyer: '0xb', payment: { quantity: '1', decimals: 18, symbol: 'ETH' } };
   const cachedSale = { id: 'os:0xo1:0xs1:1:sale', kind: 'sale', contract: '0xabc', tokenId: '1', quantity: 1, from: '0xa', to: '0xb', priceWei: '1', txHash: '0xs1', timestamp: '2026-11-19T10:00:00.000Z' };
   const cachedListing = { id: 'os:0xo9:1:listed', kind: 'listed', contract: '0xabc', tokenId: '1', quantity: 1, from: '0xb', to: null, priceWei: '2', txHash: null, timestamp: '2026-11-21T10:00:00.000Z' };
 
-  it('asks OpenSea for sales alone and drops cached listing events', async () => {
-    const kinds: unknown[] = [];
+  it('drops listing events from an older cache and keeps the sales', async () => {
     const afters: number[] = [];
     const os = {
       slug: async () => 'test-',
-      events: async function* (_s: string, after: number, k?: unknown) {
-        kinds.push(k);
+      events: async function* (_s: string, after: number) {
         afters.push(after);
         yield rawSale;
       },
@@ -180,12 +178,10 @@ describe('processCollection with osEvents: sales', () => {
     const { ctx, dir } = ctxWith({ os });
     mkdirSync(join(dir, 'raw', 'os-events'), { recursive: true });
     writeFileSync(join(dir, 'raw', 'os-events', 'test.json'), JSON.stringify([cachedSale, cachedListing]));
-    const st = await processCollection({ ...cfg, osEvents: 'sales' }, ctx);
-    expect(kinds).toEqual([['sale']]);
+    const st = await processCollection(cfg, ctx);
     // the listing no longer moves the resume point: a day before the newest cached sale
     expect(afters).toEqual([day('2026-11-18T10:00:00Z')]);
-    expect(st.events.filter((e) => e.kind === 'listed')).toEqual([]);
-    expect(st.events.filter((e) => e.kind === 'sale').map((e) => e.tokenId).sort()).toEqual(['1', '2']);
+    expect(st.events.map((e) => [e.kind, e.tokenId]).sort()).toEqual([['sale', '1'], ['sale', '2']]);
     const stored = JSON.parse(readFileSync(join(dir, 'raw', 'os-events', 'test.json'), 'utf8')) as { kind: string }[];
     expect(stored.map((e) => e.kind)).toEqual(['sale', 'sale']);
   });

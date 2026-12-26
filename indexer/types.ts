@@ -34,8 +34,6 @@ export interface CollectionConfig {
   links?: { label: string; url: string }[];
   /** The live work is read from the contract when a visitor plays it; the indexer stores no animation copies. */
   liveWork?: 'chain';
-  /** `sales`: take only sales from OpenSea events, no listing events (bots relisted Glyphoras ~500k times in four days). */
-  osEvents?: 'sales';
   /** The collection had a free mint phase: a mint whose payment is confirmed as nothing stores priceWei '0' and reads "free". */
   freeMints?: true;
   /** Extra links on each work label: URL templates with {id} and {owner}. */
@@ -58,7 +56,8 @@ export interface RawTransfer {
   timestamp: string; // ISO 8601, normalised with Date#toISOString
 }
 
-export type EventKind = 'mint' | 'transfer' | 'burn' | 'sale' | 'listed';
+/** Listing events are not kept (2026-12-27): bots relist the same works thousands of times a day. A work's current listing is its `Listing`. */
+export type EventKind = 'mint' | 'transfer' | 'burn' | 'sale';
 
 export interface ArchiveEvent {
   id: string;

@@ -41,7 +41,7 @@ export function toDisplayRows(rows: ActivityRow[]): DisplayRow[] {
   }));
 }
 
-export const KIND_FILTERS = ['all', 'sale', 'mint', 'transfer', 'listed'] as const;
+export const KIND_FILTERS = ['all', 'sale', 'mint', 'transfer'] as const;
 
 /** The newest `n` rows of one kind across all month files (any order in, newest first out). */
 export function latestByKind(months: ActivityRow[][], kind: EventKind, n: number): ActivityRow[] {

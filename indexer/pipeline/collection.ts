@@ -116,8 +116,8 @@ async function loadOpenSea(cfg: CollectionConfig, ctx: PipelineContext): Promise
   const evPath = join(ctx.rawDir, 'os-events', `${cfg.slug}.json`);
   const lsPath = join(ctx.rawDir, 'os-listings', `${cfg.slug}.json`);
   const metaPath = join(ctx.rawDir, 'os-meta', `${cfg.slug}.json`);
-  const salesOnly = cfg.osEvents === 'sales';
-  const cachedEvents = readJson<ArchiveEvent[]>(evPath, []).filter((e) => !salesOnly || e.kind === 'sale');
+  // caches written before 2026-12-27 also hold listing events, which the archive no longer keeps
+  const cachedEvents = readJson<ArchiveEvent[]>(evPath, []).filter((e) => e.kind === 'sale');
   const cachedListings = new Map(readJson<Listing[]>(lsPath, []).map((l) => [l.tokenId, l]));
   const cachedMeta = readJson<{ floorWei: string | null; description: string | null }>(metaPath, { floorWei: null, description: null });
   const cached = (status: OsResult['status']): OsResult => ({ status, events: cachedEvents, listings: cachedListings, ...cachedMeta });
@@ -137,7 +137,7 @@ async function loadOpenSea(cfg: CollectionConfig, ctx: PipelineContext): Promise
       for (const id of cfg.tokenIds) {
         for await (const raw of os.nftEvents(cfg.contract, id, after)) {
           const e = normalizeOsEvent(raw, cfg.contract);
-          if (e && (!salesOnly || e.kind === 'sale')) byId.set(e.id, e);
+          if (e) byId.set(e.id, e);
         }
         const best = await os.bestListing(slug, id);
         const n = best && normalizeListing(best, cfg.contract);
@@ -145,9 +145,9 @@ async function loadOpenSea(cfg: CollectionConfig, ctx: PipelineContext): Promise
       }
       floorWei = listingList.length ? listingList.map((l) => BigInt(l.priceWei)).reduce((a, b) => (a < b ? a : b)).toString() : null;
     } else {
-      for await (const raw of os.events(slug, after, salesOnly ? ['sale'] : undefined)) {
+      for await (const raw of os.events(slug, after)) {
         const e = normalizeOsEvent(raw, cfg.contract);
-        if (e && (!salesOnly || e.kind === 'sale')) byId.set(e.id, e);
+        if (e) byId.set(e.id, e);
       }
       for await (const raw of os.listings(slug)) {
         const n = normalizeListing(raw, cfg.contract);
@@ -161,7 +161,7 @@ async function loadOpenSea(cfg: CollectionConfig, ctx: PipelineContext): Promise
     writeJsonAtomic(evPath, events);
     writeJsonAtomic(lsPath, [...listings.values()]);
     writeJsonAtomic(metaPath, { floorWei, description });
-    ctx.log(`  opensea: ${events.length} events, ${listings.size} listed`);
+    ctx.log(`  opensea: ${events.length} sales, ${listings.size} listed`);
     return { status: 'ok', events, listings, floorWei, description };
   } catch (err) {
     ctx.log(`  opensea failed (${(err as Error).message}), using cache`);
